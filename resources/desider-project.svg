@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="512"
+   height="512"
+   viewBox="0 0 512 512"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="desider-project.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="px"
+     inkscape:zoom="1.1122131"
+     inkscape:cx="301.20126"
+     inkscape:cy="269.73247"
+     inkscape:window-width="1920"
+     inkscape:window-height="1011"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs1" />
+  <g
+     inkscape:label="图层 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     style="fill:none;fill-opacity:1;stroke:#000000;stroke-opacity:1;stroke-width:16;stroke-dasharray:none">
+    <rect
+       style="fill:none;stroke:#000000;stroke-width:16;stroke-opacity:1;fill-opacity:1;stroke-dasharray:none;paint-order:normal"
+       id="rect1"
+       width="456"
+       height="456"
+       x="28"
+       y="28"
+       rx="96" />
+    <rect
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:16;stroke-dasharray:none;stroke-opacity:1;paint-order:normal"
+       id="rect1-3"
+       width="456"
+       height="192"
+       x="28"
+       y="292"
+       rx="96" />
+    <rect
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:16;stroke-dasharray:none;stroke-opacity:1;paint-order:normal"
+       id="rect1-3-1"
+       width="192"
+       height="192"
+       x="28"
+       y="292"
+       rx="96" />
+    <circle
+       style="fill:#0080ff;fill-opacity:1;stroke:none;stroke-width:16;stroke-dasharray:none;stroke-opacity:1;paint-order:normal"
+       id="path4"
+       cx="124"
+       cy="386.27411"
+       r="12" />
+  </g>
+</svg>
