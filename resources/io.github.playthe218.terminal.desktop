@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Desider Terminal
+Comment=A terminal emulator for the Desider desktop
+Comment[zh_CN]=Desider 桌面终端模拟器
+Exec=desider-terminal
+Icon=desider-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;command;终端;
+StartupNotify=true
+StartupWMClass=io.github.playthe218.terminal

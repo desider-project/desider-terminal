@@ -1,0 +1,51 @@
+# Maintainer: Desider Project
+# Build: cd desider-terminal/packaging && makepkg -f
+
+pkgname=desider-terminal
+pkgver=0.2.1
+pkgrel=5
+arch=('x86_64')
+url="https://github.com/desider-project/desider-terminal"
+license=('GPL-3.0-or-later')
+pkgdesc="Terminal emulator built with libdesider and GTK4"
+depends=('gtk4' 'libdesider')
+makedepends=('rust')
+source=()
+sha256sums=()
+
+_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Cargo.toml refers to libdesider by path: it must be checked out next to this
+# repository (../libdesider), both in the workspace and in a standalone clone.
+if [[ ! -f "$_root/../libdesider/Cargo.toml" ]]; then
+  echo "error: libdesider must be checked out at $_root/../libdesider" >&2
+  exit 1
+fi
+
+build() {
+  cd "$_root"
+  export CARGO_TARGET_DIR="$srcdir/cargo-target"
+  cargo build --release --locked \
+    --manifest-path "$_root/Cargo.toml" -p "$pkgname"
+}
+
+check() {
+  cd "$_root"
+  export CARGO_TARGET_DIR="$srcdir/cargo-target"
+  export LD_LIBRARY_PATH="$(rustc --print target-libdir):$CARGO_TARGET_DIR/release/deps:$CARGO_TARGET_DIR/release${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  cargo test --release --locked \
+    --manifest-path "$_root/Cargo.toml" -p "$pkgname"
+}
+
+package() {
+  install -Dm755 "$srcdir/cargo-target/release/desider-terminal" \
+    "$pkgdir/usr/bin/desider-terminal"
+
+  install -Dm644 "$_root/resources/desider-terminal.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/desider-terminal.svg"
+  install -Dm644 "$_root/resources/io.github.playthe218.terminal.desktop" \
+    "$pkgdir/usr/share/applications/io.github.playthe218.terminal.desktop"
+
+  install -Dm644 "$_root/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

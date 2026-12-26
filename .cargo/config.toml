@@ -1,0 +1,8 @@
+[build]
+# libdesider and libdesider-animation are Rust dylibs; binaries must use the
+# dynamic Rust standard library too, otherwise rustc rejects the duplicate
+# upstream crates from the statically linked std.
+rustflags = ["-C", "prefer-dynamic"]
+# Pin -C metadata for the dylibs so y/z version bumps do not change Rust symbol
+# hashes (see VERSIONING.md).
+rustc-wrapper = ".cargo/rustc-stable-metadata.py"
