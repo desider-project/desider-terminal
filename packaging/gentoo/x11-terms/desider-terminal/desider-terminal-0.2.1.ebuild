@@ -183,7 +183,7 @@ SLOT="0"
 KEYWORDS="~amd64"
 IUSE=""
 
-RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-C prefer-dynamic -C lto=off"
+RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-C lto=off"
 
 RDEPEND="
 	gui-libs/gtk:4
