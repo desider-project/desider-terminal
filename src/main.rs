@@ -258,7 +258,7 @@ fn cycle_tab(state: &Rc<RefCell<AppState>>, delta: i32) {
 
 fn main() {
     let app = gtk::Application::builder()
-        .application_id("io.github.playthe218.terminal")
+        .application_id("io.github.desider-project.terminal")
         .build();
 
     app.connect_activate(|app| {

@@ -43,8 +43,8 @@ package() {
 
   install -Dm644 "$_root/resources/desider-terminal.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/desider-terminal.svg"
-  install -Dm644 "$_root/resources/io.github.playthe218.terminal.desktop" \
-    "$pkgdir/usr/share/applications/io.github.playthe218.terminal.desktop"
+  install -Dm644 "$_root/resources/io.github.desider-project.terminal.desktop" \
+    "$pkgdir/usr/share/applications/io.github.desider-project.terminal.desktop"
 
   install -Dm644 "$_root/LICENSE" \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

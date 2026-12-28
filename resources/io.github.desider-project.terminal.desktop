@@ -9,4 +9,4 @@ Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=terminal;shell;console;command;终端;
 StartupNotify=true
-StartupWMClass=io.github.playthe218.terminal
+StartupWMClass=io.github.desider-project.terminal

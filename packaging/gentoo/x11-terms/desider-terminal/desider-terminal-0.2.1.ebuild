@@ -220,7 +220,7 @@ src_install() {
 	insinto /usr/share/icons/hicolor/scalable/apps
 	doins resources/desider-terminal.svg
 	insinto /usr/share/applications
-	doins resources/io.github.playthe218.terminal.desktop
+	doins resources/io.github.desider-project.terminal.desktop
 
 	dodoc LICENSE README.md
 }

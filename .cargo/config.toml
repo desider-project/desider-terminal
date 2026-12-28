@@ -1,5 +1,0 @@
-[build]
-# libdesider is consumed through its rlib; do not force dynamic linking of the
-# Rust standard library.  libdesider-animation still pins its -C metadata (see
-# VERSIONING.md).
-rustc-wrapper = ".cargo/rustc-stable-metadata.py"
