@@ -3,7 +3,7 @@
 
 pkgname=desider-terminal
 pkgver=0.2.1
-pkgrel=5
+pkgrel=6
 arch=('x86_64')
 url="https://github.com/desider-project/desider-terminal"
 license=('GPL-3.0-or-later')
