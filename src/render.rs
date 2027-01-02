@@ -9,10 +9,11 @@ use pangocairo::functions as pc;
 use crate::terminal::{CellSnapshot, Terminal};
 
 pub const PAD: f64 = 8.0;
-/// Height of the floating topbar area (8px margins + 32px bar + 8px margin).
+/// Height of the floating topbar area (6px margin + 34px capsule + 6px
+/// margin).  The capsule is 32px of content plus a 1px border on each side.
 /// Active viewport rows start below it; scrollback context rows from above the
 /// viewport are drawn in the topbar area and show through its translucency.
-pub const TOPBAR_INSET: f64 = 48.0;
+pub const TOPBAR_INSET: f64 = 46.0;
 
 const DEFAULT_FG: (f64, f64, f64) = (0.95, 0.95, 0.95);
 const DEFAULT_BG: (f64, f64, f64) = (0.0, 0.0, 0.0);

@@ -7,6 +7,6 @@ edition = "2021"
 [dependencies]
 gtk4 = "0.9"
 libc = "0.2"
-libdesider = { path = "../libdesider" }
+libdesider = { path = "/usr/src/desider/libdesider" }
 pangocairo = "0.20"
 vt100 = { path = "vendor/vt100" }

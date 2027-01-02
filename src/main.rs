@@ -17,7 +17,6 @@ use gtk4 as gtk;
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use pty::Pty;
 use tab::{TabActions, TabHandle};
 
 const TERMINAL_CSS: &str = r#"
@@ -108,16 +107,15 @@ struct AppState {
 }
 
 fn create_tab(state: &Rc<RefCell<AppState>>) {
-    let (window, id, index, actions, stack, tabbar) = {
+    let (id, index, actions, stack, tabbar) = {
         let s = state.borrow();
-        let Some(window) = s.window.upgrade() else {
+        if s.window.upgrade().is_none() {
             return;
-        };
+        }
         let Some(actions) = s.actions.clone() else {
             return;
         };
         (
-            window,
             s.next_id,
             s.next_index,
             actions,
@@ -127,7 +125,7 @@ fn create_tab(state: &Rc<RefCell<AppState>>) {
     };
 
     let title = format!("终端 {}", index);
-    match tab::create(id, &window, actions) {
+    match tab::create(id, actions) {
         Ok(handle) => {
             stack.add_named(&handle.da, Some(&id.to_string()));
             let tab_id = tabbar.add_tab(&title);
@@ -142,13 +140,27 @@ fn create_tab(state: &Rc<RefCell<AppState>>) {
             activate_tab(state, tab_id);
         }
         Err(err) => {
-            if state.borrow().order.is_empty() {
-                let label = gtk::Label::new(Some(&format!("无法启动终端：{}", err)));
-                label.add_css_class("desider-dialog-text");
-                label.set_margin_top(24);
-                label.set_margin_bottom(24);
-                stack.add_named(&label, Some("error"));
-                stack.set_visible_child(&label);
+            // No tab was added, so do not consume the id: TabBar allocates
+            // ids independently and must stay in lockstep with ours.  Reuse
+            // the error page if one is already present instead of stacking
+            // duplicates.
+            let s = state.borrow();
+            if s.order.is_empty() {
+                let text = format!("无法启动终端：{err}");
+                if let Some(label) = s.stack.child_by_name("error") {
+                    let label = label
+                        .downcast::<gtk::Label>()
+                        .expect("error stack page is a label");
+                    label.set_text(&text);
+                    s.stack.set_visible_child(&label);
+                } else {
+                    let label = gtk::Label::new(Some(&text));
+                    label.add_css_class("desider-dialog-text");
+                    label.set_margin_top(24);
+                    label.set_margin_bottom(24);
+                    s.stack.add_named(&label, Some("error"));
+                    s.stack.set_visible_child(&label);
+                }
             }
         }
     }
@@ -221,7 +233,7 @@ fn close_tab(state: &Rc<RefCell<AppState>>, id: TabId) {
 
     tabbar.remove_tab(id);
     stack.remove(&handle.da);
-    handle.pty.shutdown();
+    handle.shutdown();
 
     if count == 0 {
         if let Some(window) = window {
@@ -259,6 +271,8 @@ fn cycle_tab(state: &Rc<RefCell<AppState>>, delta: i32) {
 fn main() {
     let app = gtk::Application::builder()
         .application_id("io.github.desider-project.terminal")
+        // Do not forward launches over D-Bus to an instance in another session/display.
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
         .build();
 
     app.connect_activate(|app| {
@@ -373,14 +387,9 @@ fn main() {
         {
             let state = state.clone();
             window.connect_close_request(move |_| {
-                let ptys: Vec<Rc<Pty>> = state
-                    .borrow()
-                    .tabs
-                    .values()
-                    .map(|handle| handle.pty.clone())
-                    .collect();
-                for pty in ptys {
-                    pty.shutdown();
+                let s = state.borrow();
+                for handle in s.tabs.values() {
+                    handle.shutdown();
                 }
                 glib::Propagation::Proceed
             });

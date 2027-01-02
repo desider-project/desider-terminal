@@ -11,7 +11,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use crate::input;
-use crate::pty::{Pty, PtyEvent};
+use crate::pty::Pty;
 use crate::render;
 use crate::terminal::Terminal;
 
@@ -27,7 +27,51 @@ pub struct TabActions {
 
 pub struct TabHandle {
     pub da: gtk::DrawingArea,
-    pub pty: Rc<Pty>,
+    pty: Rc<Pty>,
+    watch: Rc<RefCell<Option<glib::SourceId>>>,
+}
+
+impl TabHandle {
+    /// Stop the PTY and remove its main-loop watch. Idempotent.
+    pub fn shutdown(&self) {
+        if let Some(source) = self.watch.borrow_mut().take() {
+            source.remove();
+        }
+        self.pty.shutdown();
+    }
+}
+
+impl Drop for TabHandle {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+/// Start the smooth-scroll timeout only while there is actually scroll motion
+/// pending. Without this the terminal would wake the main loop every frame
+/// even while completely idle.
+fn ensure_scroll_animation(
+    da: &gtk::DrawingArea,
+    term: &Rc<RefCell<Terminal>>,
+    anim: &Rc<RefCell<Option<glib::SourceId>>>,
+) {
+    if anim.borrow().is_some() {
+        return;
+    }
+    let term_tick = term.clone();
+    let da_tick = da.clone();
+    let anim_tick = anim.clone();
+    let source = glib::timeout_add_local(Duration::from_millis(16), move || {
+        let moving = term_tick.borrow_mut().animate_scroll(1.0 / 60.0);
+        if moving {
+            da_tick.queue_draw();
+            glib::ControlFlow::Continue
+        } else {
+            anim_tick.borrow_mut().take();
+            glib::ControlFlow::Break
+        }
+    });
+    *anim.borrow_mut() = Some(source);
 }
 
 fn pos_to_cell(
@@ -45,13 +89,8 @@ fn pos_to_cell(
     (row, col)
 }
 
-pub fn create(
-    id: TabId,
-    window: &gtk::ApplicationWindow,
-    actions: Rc<TabActions>,
-) -> Result<TabHandle, String> {
-    let (pty, rx) = Pty::spawn(24, 80).map_err(|err| err.to_string())?;
-    let pty = Rc::new(pty);
+pub fn create(id: TabId, actions: Rc<TabActions>) -> Result<TabHandle, String> {
+    let pty = Rc::new(Pty::spawn(24, 80).map_err(|err| err.to_string())?);
 
     let title = Rc::new(RefCell::new(None::<String>));
     let term = Rc::new(RefCell::new(Terminal::new(
@@ -88,6 +127,8 @@ pub fn create(
         });
     }
 
+    let scroll_anim = Rc::new(RefCell::new(None::<glib::SourceId>));
+
     // Keyboard input and shortcuts.
     {
         let key_ctl = gtk::EventControllerKey::new();
@@ -95,6 +136,7 @@ pub fn create(
         let da_key = da.clone();
         let font_key = font_size.clone();
         let actions_key = actions.clone();
+        let anim_key = scroll_anim.clone();
         key_ctl.connect_key_pressed(move |_, key, _, mods| {
             let ctrl = mods.contains(ModifierType::CONTROL_MASK);
             let shift = mods.contains(ModifierType::SHIFT_MASK);
@@ -162,26 +204,32 @@ pub fn create(
             // Shift+PageUp/PageDown pages smoothly through scrollback.
             if shift && key == Key::Page_Up {
                 term_key.borrow_mut().scroll_page(1);
+                ensure_scroll_animation(&da_key, &term_key, &anim_key);
                 return glib::Propagation::Stop;
             }
             if shift && key == Key::Page_Down {
                 term_key.borrow_mut().scroll_page(-1);
+                ensure_scroll_animation(&da_key, &term_key, &anim_key);
                 return glib::Propagation::Stop;
             }
             if shift && key == Key::Home {
                 term_key.borrow_mut().scroll_to_top();
+                ensure_scroll_animation(&da_key, &term_key, &anim_key);
                 return glib::Propagation::Stop;
             }
             if shift && key == Key::End {
                 term_key.borrow_mut().scroll_to_bottom();
+                ensure_scroll_animation(&da_key, &term_key, &anim_key);
                 return glib::Propagation::Stop;
             }
             if shift && key == Key::Up {
                 term_key.borrow_mut().scroll_by(1);
+                ensure_scroll_animation(&da_key, &term_key, &anim_key);
                 return glib::Propagation::Stop;
             }
             if shift && key == Key::Down {
                 term_key.borrow_mut().scroll_by(-1);
+                ensure_scroll_animation(&da_key, &term_key, &anim_key);
                 return glib::Propagation::Stop;
             }
 
@@ -192,11 +240,15 @@ pub fn create(
             if let Some(bytes) = bytes {
                 let wrote = term_key.borrow().write(&bytes).is_ok();
                 if wrote {
-                    let mut t = term_key.borrow_mut();
-                    let was_scrolled = t.scrollback() != 0.0;
-                    t.reset_scroll();
+                    let was_scrolled = {
+                        let mut t = term_key.borrow_mut();
+                        let was_scrolled = t.scrollback() != 0.0;
+                        t.reset_scroll();
+                        was_scrolled
+                    };
                     if was_scrolled {
                         da_key.queue_draw();
+                        ensure_scroll_animation(&da_key, &term_key, &anim_key);
                     }
                     return glib::Propagation::Stop;
                 }
@@ -323,14 +375,15 @@ pub fn create(
         let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
         let term_scroll = term.clone();
         let da_scroll = da.clone();
+        let anim_scroll = scroll_anim.clone();
         scroll.connect_scroll(move |_, _dx, dy| {
             if dy < -0.01 {
                 term_scroll.borrow_mut().scroll_by(3);
-                da_scroll.queue_draw();
+                ensure_scroll_animation(&da_scroll, &term_scroll, &anim_scroll);
                 glib::Propagation::Stop
             } else if dy > 0.01 {
                 term_scroll.borrow_mut().scroll_by(-3);
-                da_scroll.queue_draw();
+                ensure_scroll_animation(&da_scroll, &term_scroll, &anim_scroll);
                 glib::Propagation::Stop
             } else {
                 glib::Propagation::Proceed
@@ -339,78 +392,57 @@ pub fn create(
         da.add_controller(scroll);
     }
 
-    // Smooth scroll animation driven by the frame clock.
+    // Read PTY output directly from the main loop via a GLib fd watch. This
+    // is event-driven: an idle tab consumes no timers or wakeups.
+    let watch = Rc::new(RefCell::new(None::<glib::SourceId>));
     {
-        let term_tick = term.clone();
-        let da_tick = da.clone();
-        let last_time = Rc::new(Cell::new(0i64));
-        da.add_tick_callback(move |_, clock| {
-            let now = clock.frame_time();
-            let last = last_time.get();
-            let dt = if last == 0 {
-                1.0 / 60.0
-            } else {
-                ((now - last) as f64 / 1_000_000.0).clamp(0.001, 0.05)
-            };
-            last_time.set(now);
-            if term_tick.borrow_mut().animate_scroll(dt) {
-                da_tick.queue_draw();
-            }
-            glib::ControlFlow::Continue
-        });
-    }
-
-    // Drain PTY output on the main loop.
-    {
-        let term = term.clone();
-        let da = da.clone();
-        let window = window.downgrade();
+        let term_out = term.clone();
+        let da_out = da.clone();
+        let pty_out = pty.clone();
+        let title_out = title.clone();
         let actions_out = actions.clone();
+        let watch_out = watch.clone();
+        let tab_id = id;
         let mut last_title: Option<String> = None;
-        glib::timeout_add_local(Duration::from_millis(8), move || {
-            let mut dirty = false;
-            let mut exited = false;
-            loop {
-                match rx.try_recv() {
-                    Ok(PtyEvent::Data(bytes)) => {
-                        term.borrow_mut().feed(&bytes);
+        let source = glib::unix_fd_add_local(
+            pty.master_fd(),
+            glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
+            move |_, _| {
+                let mut buf = [0u8; 8192];
+                let mut dirty = false;
+                let mut exited = false;
+                match pty_out.read(&mut buf) {
+                    Ok(0) => exited = true,
+                    Ok(n) => {
+                        term_out.borrow_mut().feed(&buf[..n]);
                         dirty = true;
                     }
-                    Ok(PtyEvent::Exit) => {
-                        exited = true;
-                        break;
-                    }
-                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                        exited = true;
-                        break;
-                    }
+                    Err(_) => exited = true,
                 }
-            }
 
-            let current_title = title.borrow().clone();
-            if current_title != last_title {
-                last_title = current_title.clone();
-                if let Some(new_title) = current_title {
-                    (actions_out.title)(id, new_title);
+                if dirty {
+                    let current_title = title_out.borrow().clone();
+                    if current_title != last_title {
+                        last_title = current_title.clone();
+                        if let Some(new_title) = current_title {
+                            (actions_out.title)(tab_id, new_title);
+                        }
+                    }
+                    da_out.queue_draw();
                 }
-            }
-
-            if dirty {
-                da.queue_draw();
-            }
-            if exited {
-                (actions_out.exit)(id);
-                return glib::ControlFlow::Break;
-            }
-            // Keep the closure alive while the window is open, even if a
-            // tab is hidden in the stack.
-            if window.upgrade().is_none() && !dirty {
-                return glib::ControlFlow::Break;
-            }
-            glib::ControlFlow::Continue
-        });
+                if exited {
+                    // The source is returning Break, so it removes itself;
+                    // clear our handle before close_tab runs to avoid removing
+                    // the currently executing source twice.
+                    watch_out.borrow_mut().take();
+                    (actions_out.exit)(tab_id);
+                    return glib::ControlFlow::Break;
+                }
+                glib::ControlFlow::Continue
+            },
+        );
+        *watch.borrow_mut() = Some(source);
     }
 
-    Ok(TabHandle { da, pty })
+    Ok(TabHandle { da, pty, watch })
 }

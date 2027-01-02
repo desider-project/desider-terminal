@@ -13,8 +13,8 @@ A terminal emulator for the Desider desktop, built with GTK4 and `libdesider`.
 
 ## Build
 
-Requires Rust, GTK 4 and `libdesider` checked out next to this repository
-(`../libdesider`):
+Requires Rust, GTK 4 and the installed `libdesider` package, which
+provides its Rust source at `/usr/src/desider/libdesider`:
 
 ```bash
 cargo build --release
@@ -26,8 +26,8 @@ Run:
 cargo run --release
 ```
 
-To build the Arch package from this repository (requires `libdesider` checked
-out at `../libdesider`):
+To build the Arch package from this repository (requires the installed
+`libdesider` package):
 
 ```bash
 cd packaging/arch && makepkg -f

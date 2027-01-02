@@ -32,9 +32,7 @@ pub fn url_span_at(screen: &vt100::Screen, row: u16, col: u16) -> Option<(u16, u
     }
 
     let target_byte = cell_ranges.get(usize::from(col))?.0;
-    let url = find_url_in_line(&line, target_byte)?;
-    let url_start = url.as_ptr() as usize - line.as_ptr() as usize;
-    let url_end = url_start + url.len();
+    let (url_start, url_end) = find_url_range(&line, target_byte)?;
 
     let start_col = cell_ranges
         .iter()
@@ -46,10 +44,10 @@ pub fn url_span_at(screen: &vt100::Screen, row: u16, col: u16) -> Option<(u16, u
         .map(|i| i + 1)
         .unwrap_or(usize::from(start_col) + 1) as u16;
 
-    Some((row, start_col, end_col, url.to_string()))
+    Some((row, start_col, end_col, line[url_start..url_end].to_string()))
 }
 
-fn find_url_in_line(line: &str, target_byte: usize) -> Option<&str> {
+fn find_url_range(line: &str, target_byte: usize) -> Option<(usize, usize)> {
     let mut search_from = 0;
     while let Some(rel) = find_scheme(&line[search_from..]) {
         let start = search_from + rel;
@@ -61,12 +59,25 @@ fn find_url_in_line(line: &str, target_byte: usize) -> Option<&str> {
             .unwrap_or(rest.len());
 
         let mut end = start + end_rel;
-        while end > start && is_trailing_punct(line[start..end].chars().next_back()?) {
-            end -= 1;
+        while end > start {
+            let candidate = &line[start..end];
+            let ch = candidate.chars().next_back()?;
+            let strip = if ch == ')' {
+                // Keep balanced parentheses that belong to the URL, for
+                // example .../wiki/Foo_(bar), but drop sentence-level ')'.
+                candidate.chars().filter(|&c| c == ')').count()
+                    > candidate.chars().filter(|&c| c == '(').count()
+            } else {
+                is_trailing_punct(ch)
+            };
+            if !strip {
+                break;
+            }
+            end -= ch.len_utf8();
         }
 
         if target_byte >= start && target_byte < end {
-            return Some(&line[start..end]);
+            return Some((start, end));
         }
         search_from = (start + 1).max(end);
     }
@@ -91,7 +102,7 @@ fn is_url_terminator(ch: char) -> bool {
 }
 
 fn is_trailing_punct(ch: char) -> bool {
-    matches!(ch, '.' | ',' | ';' | ':' | '!' | '?' | ')')
+    matches!(ch, '.' | ',' | ';' | ':' | '!' | '?')
 }
 
 /// Open a URL with the system default handler.
@@ -109,11 +120,32 @@ mod tests {
     fn finds_url_at_target_byte() {
         let line = "visit https://example.com/path?a=1&b=2, please";
         let start = line.find("https://").unwrap();
+        let (s, e) = find_url_range(line, start + 5).unwrap();
+        assert_eq!(&line[s..e], "https://example.com/path?a=1&b=2");
+        assert_eq!(find_url_range(line, 0), None);
+        assert_eq!(find_url_range(line, line.len() - 1), None);
+    }
+
+    #[test]
+    fn keeps_balanced_parentheses_in_url() {
+        let line = "see https://en.wikipedia.org/wiki/Foo_(bar).";
+        let start = line.find("https://").unwrap();
+        let (s, e) = find_url_range(line, start + 3).unwrap();
         assert_eq!(
-            find_url_in_line(line, start + 5),
-            Some("https://example.com/path?a=1&b=2")
+            &line[s..e],
+            "https://en.wikipedia.org/wiki/Foo_(bar)"
         );
-        assert_eq!(find_url_in_line(line, 0), None);
-        assert_eq!(find_url_in_line(line, line.len() - 1), None);
+    }
+
+    #[test]
+    fn strips_sentence_parenthesis_after_url() {
+        let line = "visit (https://example.com/path) now";
+        let start = line.find("https://").unwrap();
+        let (s, e) = find_url_range(line, start + 3).unwrap();
+        assert_eq!(&line[s..e], "https://example.com/path");
+
+        let nested = "https://example.com/a_(b))";
+        let (s, e) = find_url_range(nested, 4).unwrap();
+        assert_eq!(&nested[s..e], "https://example.com/a_(b)");
     }
 }
