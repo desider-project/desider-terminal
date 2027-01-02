@@ -1,0 +1,15 @@
+Source: desider-terminal
+Section: x11
+Priority: optional
+Maintainer: playthe218 <coreplain1004@gmail.com>
+Build-Depends: debhelper-compat (= 13), cargo, rustc, pkg-config, libgtk-4-dev, libpango1.0-dev, libdesider (>= 0.3.0~beta-9)
+Standards-Version: 4.6.2
+Homepage: https://github.com/desider-project/desider-terminal
+Rules-Requires-Root: no
+
+Package: desider-terminal
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, libdesider (>= 0.3.0~beta-9)
+Description: terminal emulator for the Desider desktop
+ A GTK4 terminal emulator using vt100-rs and Cairo/Pango for
+ rendering, with multi-tab support and a configurable font.
